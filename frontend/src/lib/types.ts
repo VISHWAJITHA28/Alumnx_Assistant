@@ -59,7 +59,7 @@ export type ConversationRow = {
   id: string;
   title: string;
   updated_at: string;
-  rating: RatingValue | null;
+  ratings: RatingCounts;
   source: Source | null;
   reason: string;
   questions: number;
@@ -74,7 +74,7 @@ export type ConversationRow = {
 export type Dashboard = {
   totals: { conversations: number; questions: number; tokens: number; input: number; output: number; cached: number; cost: number; answered: number; asked: number };
   question_types: { name: string; count: number }[];
-  feedback: { by_source: Record<Source, RatingCounts>; reply_ratings: RatingCounts; not_judged: number };
+  feedback: { by_source: Record<Source, RatingCounts>; rated_chats: number; not_judged: number };
   daily: { day: string; tokens: number; cost: number; questions: number; asked: number; answered: number }[];
   stages: StageUsage[];
   gaps: { topic: string; count: number; example: string; last: string }[];

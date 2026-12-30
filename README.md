@@ -77,7 +77,7 @@ cd backend
 .venv/Scripts/python -m evals.run                         # 43 questions to the real agent, about 6 minutes
 ```
 
-On 30 December 2026 all 40 questions passed on Gemini 3.1 Flash-Lite. Two earlier runs that day scored 38: they led to fixes in the search, the fact check and the routing, and to a correction of one test that was too strict. An answered question used about 1,950 input and 550 output tokens and cost $0.0013 on average.
+On 30 December 2026 the agent passed 42 of 43 questions on Gemini 3.1 Flash-Lite. In the one miss the user was correctly told there is no confirmed answer, but the reply was recorded as a failed check instead of a gap in the Knowledge Base. Two earlier runs that day, with 40 questions, scored 38: they led to fixes in the search, the fact check and the routing, and to a correction of one test that was too strict. An answered question used about 1,950 input and 550 output tokens and cost $0.0013 on average.
 
 After changing `backend/kb/knowledge_base.md`, run `python -m scripts.build_vectors` from `backend`.
 

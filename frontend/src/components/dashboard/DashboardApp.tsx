@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { adminApi, adminLogin, ApiError, isAdmin } from "@/lib/api";
 import { compact, count, RATINGS, shortDay, time, usd } from "@/lib/format";
-import type { ConversationDetail, Dashboard, RatingValue, Source } from "@/lib/types";
+import type { ConversationDetail, Dashboard, RatingCounts, RatingValue, Source } from "@/lib/types";
 import { MessageBubble } from "../chat/MessageBubble";
 import { Logo } from "../Logo";
 import { UsageTable } from "../UsageTable";
@@ -137,10 +137,13 @@ function Board({ onSignedOut }: { onSignedOut: () => void }) {
 type Filters = { day: string | null; type: string | null; gap: string | null; feeling: { source: Source; rating: RatingValue } | null };
 const NONE: Filters = { day: null, type: null, gap: null, feeling: null };
 const rate = (part: number, whole: number) => (whole ? (part / whole) * 100 : null);
+const plural = (n: number, thing: string) => `${count(n)} ${thing}${n === 1 ? "" : "s"}`;
+const sum = (r: RatingCounts) => r.happy + r.neutral + r.not_happy;
 const percent = (n: number) => `${Math.round(n)}%`;
 
 function Results({ data, onOpen }: { data: Dashboard; onOpen: (id: string) => void }) {
   const t = data.totals;
+  const { "Human Provided": human, "AI Evaluated": ai } = data.feedback.by_source;
   const [metric, setMetric] = useState(0);
   const [filters, setFilters] = useState(NONE);
   const [search, setSearch] = useState("");
@@ -164,7 +167,7 @@ function Results({ data, onOpen }: { data: Dashboard; onOpen: (id: string) => vo
   const rows = data.conversations.filter((c) =>
     (!filters.day || c.days.includes(filters.day)) && (!filters.type || c.types.includes(filters.type))
     && (!filters.gap || c.gaps.some((g) => g.toLowerCase().trim() === filters.gap))
-    && (!filters.feeling || (c.source === filters.feeling.source && c.rating === filters.feeling.rating))
+    && (!filters.feeling || (c.source === filters.feeling.source && c.ratings[filters.feeling.rating] > 0))
     && (!wanted || c.title.toLowerCase().includes(wanted)));
   const chips = [
     filters.day && { key: "day" as const, text: shortDay(filters.day) },
@@ -191,10 +194,10 @@ function Results({ data, onOpen }: { data: Dashboard; onOpen: (id: string) => vo
         </div>
       </section>
       <div className="grid gap-4 lg:grid-cols-2">
-        <Card title="How people felt" note="Each chat counts once. A person's own rating always replaces the AI's.">
+        <Card title="How people felt" note="Every rating counts, so one chat can have several. The AI only judges chats nobody rated.">
           <SentimentBars chosen={filters.feeling} onSelect={(source, rating) => toggle("feeling", { source, rating })} rows={[
-            { name: "Human Provided", note: "Chosen by the user in the chat", counts: data.feedback.by_source["Human Provided"] },
-            { name: "AI Evaluated", note: "Inferred from the chat because no rating was given", counts: data.feedback.by_source["AI Evaluated"] },
+            { name: "Human Provided", note: "Chosen by the user on a reply", total: `${plural(sum(human), "rating")} in ${plural(data.feedback.rated_chats, "chat")}`, counts: human },
+            { name: "AI Evaluated", note: "Inferred from the chat because no rating was given", total: plural(sum(ai), "chat"), counts: ai },
           ]} />
           {data.feedback.not_judged > 0 && <p className="mt-4 text-sm text-muted">{count(data.feedback.not_judged)} not judged yet. Chats are judged once they go quiet.</p>}
         </Card>

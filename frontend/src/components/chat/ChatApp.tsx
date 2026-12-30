@@ -3,7 +3,7 @@
 import { Fragment, useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
 import { api, ApiError, restoreLink, sendMessage } from "@/lib/api";
 import { day } from "@/lib/format";
-import { openChat } from "@/lib/saved";
+import { chatList, openChat } from "@/lib/saved";
 import type { Conversation, ConversationSummary, Message, QuotedMessage, RatingValue, SkillsProfile } from "@/lib/types";
 import { Logo } from "../Logo";
 import { Composer } from "./Composer";
@@ -21,12 +21,14 @@ const STARTERS = [
 ];
 
 type Panel = { title: string; body: React.ReactNode } | null;
+const READY_CHATS = 4; // the latest chats fetched ahead, so they open at once
 const words = (error: unknown) => (error instanceof ApiError ? error.message : "Something went wrong. Please try again.");
 
 export function ChatApp() {
   const [chats, setChats] = useState<ConversationSummary[]>([]);
   const [activeId, setActiveId] = useState<string | null>(null);
   const [messages, setMessages] = useState<Message[]>([]);
+  const [loading, setLoading] = useState(false); // a chat is open but its messages haven't arrived
   const [progress, setProgress] = useState<string | null>(null);
   const [failed, setFailed] = useState<{ note: string; retry: () => void } | null>(null);
   const [stub, setStub] = useState(false);
@@ -35,11 +37,31 @@ export function ChatApp() {
   const [replyTo, setReplyTo] = useState<QuotedMessage | null>(null);
   const [shown, setShown] = useState(0); // counts chats opened, so each gets a fresh message box with its own draft
   const view = useRef(0); // changes when another chat is opened, so late replies don't land in it
+  const edits = useRef(0); // changes when the person sends or rates, so an older copy doesn't overwrite it
+  const known = useRef(new Map<string, Message[]>()); // chats seen since the page loaded, shown at once when reopened
+  const fetching = useRef(new Map<string, Promise<Conversation>>());
   const bottom = useRef<HTMLDivElement>(null);
   const lastMessage = useRef<HTMLDivElement>(null);
   const lastIsReply = messages.at(-1)?.role === "assistant";
 
-  const refreshChats = useCallback(() => api<ConversationSummary[]>("/api/conversations").then((list) => { setChats(list); return list; }), []);
+  const refreshChats = useCallback(() => api<ConversationSummary[]>("/api/conversations").then((list) => { setChats(list); chatList.set(list); return list; }), []);
+
+  const fetchChat = useCallback((id: string) => {
+    const started = fetching.current.get(id);
+    if (started) return started;
+    const request = api<Conversation>(`/api/conversations/${id}`).finally(() => fetching.current.delete(id));
+    fetching.current.set(id, request);
+    return request;
+  }, []);
+
+  /** Fetches a chat ahead of time. If it fails, opening the chat tries again and explains. */
+  const prepare = useCallback(async (id: string) => {
+    if (known.current.has(id)) return;
+    try {
+      const chat = await fetchChat(id);
+      if (!known.current.has(id)) known.current.set(id, chat.messages);
+    } catch {}
+  }, [fetchChat]);
 
   // After a refresh, come back to the chat that was open.
   const resume = useEffectEvent((list: ConversationSummary[]) => {
@@ -50,23 +72,44 @@ export function ChatApp() {
     }
   });
 
+  const start = useEffectEvent(async () => {
+    const saved = location.hash.includes("restore=") ? [] : chatList.get(); // a private link brings another list
+    if (saved.length) {
+      setChats(saved);
+      if (saved.some((c) => c.id === openChat.get())) resume(saved);
+    }
+    const list = await refreshChats();
+    if (view.current === 1 && !list.some((c) => c.id === openChat.get())) startNew(); // deleted on another device
+    else resume(list);
+    for (const chat of list.slice(0, READY_CHATS)) await prepare(chat.id);
+  });
+
   useEffect(() => {
-    refreshChats().then(resume).catch((e) => setFailed({ note: words(e), retry: () => location.reload() }));
+    const run = async () => {
+      try { await start(); } catch (e) { setFailed({ note: words(e), retry: () => location.reload() }); }
+    };
+    void run();
     api<{ stub_mode: boolean }>("/api/health").then((h) => setStub(h.stub_mode), () => {});
-  }, [refreshChats]);
+  }, []);
+
+  useEffect(() => {
+    if (activeId && messages.length) known.current.set(activeId, messages);
+  }, [activeId, messages]);
 
   useEffect(() => {
     // A new reply is read from its first line, which matters for long job lists.
     const target = lastIsReply && !progress && !failed ? lastMessage.current : bottom.current;
     target?.scrollIntoView({ block: target === bottom.current ? "end" : "start" });
-  }, [messages.length, lastIsReply, progress, failed]);
+  }, [messages.length, lastIsReply, progress, failed, shown]);
 
-  function show(chat: Conversation | null) {
-    setActiveId(chat?.id ?? null);
-    openChat.set(chat?.id ?? null);
+  /** Shows a chat at once. Without `ready` messages, a placeholder stays until they arrive. */
+  function show(id: string | null, ready?: Message[]) {
+    setActiveId(id);
+    openChat.set(id);
+    setLoading(id !== null && !ready);
     setShown((n) => n + 1);
     setReplyTo(null);
-    setMessages(chat?.messages ?? []);
+    setMessages(ready ?? []);
     setProgress(null);
     setFailed(null);
     setPanel(null);
@@ -80,10 +123,13 @@ export function ChatApp() {
 
   async function open(id: string) {
     const mine = ++view.current;
+    const before = edits.current;
+    show(id, known.current.get(id));
     try {
-      const chat = await api<Conversation>(`/api/conversations/${id}`);
-      if (mine !== view.current) return;
-      show(chat);
+      const chat = await fetchChat(id);
+      if (mine !== view.current || before !== edits.current) return;
+      setMessages(chat.messages);
+      setLoading(false);
       await waitForReply(chat, mine);
     } catch (e) {
       if (mine === view.current) setFailed({ note: words(e), retry: () => open(id) });
@@ -131,6 +177,7 @@ export function ChatApp() {
       id: crypto.randomUUID(), role: "user", text, created_at: new Date().toISOString(),
       attachment: file ? { name: file.name, size: file.size } : undefined, reply_to: quoted ?? undefined,
     };
+    edits.current++;
     let sentId = draft.id; // replaced by the saved message's id, so it can be replied to
     setFailed(null);
     setReplyTo(null);
@@ -168,6 +215,7 @@ export function ChatApp() {
   }
 
   const rate = useCallback(async (id: string, rating: RatingValue | null) => {
+    edits.current++;
     let before: { rating: Message["rating"] } | null = null;
     const set = (value: Message["rating"]) =>
       setMessages((all) => all.map((m) => {
@@ -204,6 +252,7 @@ export function ChatApp() {
   async function deleteProfile() {
     try {
       await api("/api/profile", { method: "DELETE" });
+      known.current.clear(); // other chats may still show the profile
       setMessages((all) => all.map((m) => ({ ...m, profile: undefined })));
       setPanel({ title: "Saved profile", body: <p>Your saved profile has been deleted.</p> });
     } catch (e) {
@@ -232,6 +281,7 @@ export function ChatApp() {
     if (!activeId || !confirm("Delete this chat? This can't be undone.")) return;
     try {
       await api(`/api/conversations/${activeId}`, { method: "DELETE" });
+      known.current.delete(activeId);
       startNew();
       await refreshChats();
     } catch (e) {
@@ -241,7 +291,7 @@ export function ChatApp() {
 
   return (
     <div className="flex h-dvh overflow-hidden">
-      <Sidebar chats={chats} activeId={activeId} open={listOpen} onOpen={open} onNew={startNew} onClose={() => setListOpen(false)} />
+      <Sidebar chats={chats} activeId={activeId} open={listOpen} onOpen={open} onAim={prepare} onNew={startNew} onClose={() => setListOpen(false)} />
       <main className="relative flex min-w-0 flex-1 flex-col wallpaper">
         <header className="on-dark flex h-16 shrink-0 items-center gap-3 bg-pine px-3 text-white sm:px-4">
           <button type="button" aria-label="Show chats" onClick={() => setListOpen(true)} className="grid size-11 cursor-pointer place-items-center rounded-full hover:bg-white/10 md:hidden">
@@ -270,7 +320,13 @@ export function ChatApp() {
         )}
         <div className="min-h-0 flex-1 overflow-y-auto px-3 py-4 sm:px-6" aria-live="polite">
           <div className="mx-auto flex max-w-4xl flex-col gap-3">
-            {!messages.length && !failed && (
+            {loading && !failed && (
+              <div role="status" className="flex flex-col gap-3">
+                <span className="sr-only">Opening the chat</span>
+                {["ml-auto h-11 w-1/2", "mr-auto h-28 w-3/4", "ml-auto h-11 w-2/5"].map((shape) => <div key={shape} aria-hidden className={`rounded-xl bg-white/70 motion-safe:animate-pulse ${shape}`} />)}
+              </div>
+            )}
+            {!messages.length && !failed && !loading && (
               <div className="mr-auto max-w-[92%] sm:max-w-[78%]">
                 <div className="rounded-xl rounded-tl-sm bg-white px-3 py-2 shadow-xs">
                   <p>Hello! Ask me about Alumnx programs, fees and dates, or how to build a career in AI.</p>
@@ -313,7 +369,7 @@ export function ChatApp() {
             <div ref={bottom} />
           </div>
         </div>
-        <div className="mx-auto w-full max-w-4xl"><Composer key={shown} busy={progress !== null} chatId={activeId} restoreDraft={shown > 0} replyTo={replyTo} onCancelReply={() => setReplyTo(null)} onSend={(text, file) => send(text, file, replyTo)} /></div>
+        <div className="mx-auto w-full max-w-4xl"><Composer key={shown} busy={progress !== null || loading} chatId={activeId} restoreDraft={shown > 0} replyTo={replyTo} onCancelReply={() => setReplyTo(null)} onSend={(text, file) => send(text, file, replyTo)} /></div>
       </main>
       <SelectionReply onReply={reply} />
     </div>

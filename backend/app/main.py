@@ -80,7 +80,8 @@ async def conversations(user: str = Depends(current_user)):
 
 @app.get("/api/conversations/{conversation_id}")
 async def conversation(chat=Depends(own_chat)):
-    return {"id": chat.id, "title": chat.title, "messages": await store().messages(chat.id), "usage": await store().conversation_usage(chat.id)}
+    messages, usage = await store().messages_and_usage(chat.id)
+    return {"id": chat.id, "title": chat.title, "messages": messages, "usage": usage}
 
 
 @app.delete("/api/conversations/{conversation_id}", status_code=204)

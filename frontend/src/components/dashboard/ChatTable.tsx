@@ -4,9 +4,14 @@ import type { ConversationRow } from "@/lib/types";
 
 const PAGE = 12;
 type Column = { label: string; value: (c: ConversationRow) => string | number; right?: boolean };
+/** From -1 (all not happy) to 1 (all happy). Chats without a rating sort last. */
+const mood = ({ ratings: r }: ConversationRow) => {
+  const all = r.happy + r.neutral + r.not_happy;
+  return all ? (r.happy - r.not_happy) / all : -2;
+};
 const COLUMNS: Column[] = [
   { label: "First message", value: (c) => c.title.toLowerCase() },
-  { label: "Sentiment", value: (c) => ["not_happy", "neutral", "happy"].indexOf(c.rating ?? "") },
+  { label: "Sentiment", value: (c) => mood(c) },
   { label: "Source", value: (c) => c.source ?? "" },
   { label: "Questions", value: (c) => c.questions, right: true },
   { label: "Tokens in / out", value: (c) => c.input + c.output, right: true },
@@ -40,11 +45,11 @@ export function ChatTable({ rows, onOpen }: { rows: ConversationRow[]; onOpen: (
           </thead>
           <tbody className="tabular-nums">
             {sorted.slice(0, visible).map((c) => {
-              const mood = RATINGS.find((r) => r.value === c.rating);
+              const given = RATINGS.filter((r) => c.ratings[r.value]);
               return (
                 <tr key={c.id} onClick={() => onOpen(c.id)} className="cursor-pointer border-t border-line hover:bg-wall/60">
                   <td className="max-w-72 py-3 pr-3"><button type="button" onClick={(e) => { e.stopPropagation(); onOpen(c.id); }} className="block w-full cursor-pointer truncate text-left font-medium text-pine">{c.title}</button></td>
-                  <td className="pr-3 whitespace-nowrap" title={c.reason}>{mood ? <><span aria-hidden>{mood.face}</span> {mood.label}</> : <span className="text-muted">Not yet</span>}</td>
+                  <td className="pr-3 whitespace-nowrap" title={c.reason}>{given.length ? given.map((r) => <span key={r.value} className="block"><span aria-hidden>{r.face}</span> {r.label}{c.ratings[r.value] > 1 && ` × ${c.ratings[r.value]}`}</span>) : <span className="text-muted">Not yet</span>}</td>
                   <td className="pr-3 whitespace-nowrap">{c.source && <span className={`rounded px-2 py-0.5 ${c.source === "Human Provided" ? "bg-ink text-white" : "border border-dashed border-muted"}`}>{c.source}</span>}</td>
                   <td className="pl-3 text-right">{c.questions}</td>
                   <td className="pl-3 text-right whitespace-nowrap">{count(c.input)} / {count(c.output)}</td>

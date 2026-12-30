@@ -28,20 +28,22 @@ async def dashboard(store: Store, days: int) -> dict:
         sentiments = {x.conversation_id: x for x in await s.scalars(select(Sentiment)) if x.conversation_id in ids}
 
     replies = [m for m in messages if m.role == "assistant"]
-    latest_human = {r.conversation_id: r.rating for r in ratings}  # ordered by time, so the last one wins
+    human: dict[str, Counter] = defaultdict(Counter)  # every reply can be rated, so one chat can hold several ratings
+    for r in ratings:
+        human[r.conversation_id][r.rating] += 1
 
-    def feeling(conversation_id: str) -> tuple[str | None, str | None, str]:
-        if conversation_id in latest_human:
-            return latest_human[conversation_id], "Human Provided", ""
+    def feeling(conversation_id: str) -> tuple[Counter, str | None, str]:
+        if conversation_id in human:
+            return human[conversation_id], "Human Provided", ""
         if x := sentiments.get(conversation_id):
-            return x.rating, "AI Evaluated", x.reason
-        return None, None, ""
+            return Counter([x.rating]), "AI Evaluated", x.reason
+        return Counter(), None, ""
 
     by_source = {"Human Provided": Counter(), "AI Evaluated": Counter()}
     for conversation_id in ids:
-        rating, source, _ = feeling(conversation_id)
+        counts, source, _ = feeling(conversation_id)
         if source:
-            by_source[source][rating] += 1
+            by_source[source] += counts
 
     daily: dict[str, dict] = defaultdict(lambda: {"tokens": 0, "cost": 0.0, "questions": 0, "asked": 0, "answered": 0})
     today = now().astimezone(IST).date()
@@ -76,10 +78,10 @@ async def dashboard(store: Store, days: int) -> dict:
         replies_by_chat[m.conversation_id].append(m)
     rows = []
     for c in sorted(conversations.values(), key=lambda c: c.updated_at, reverse=True)[:MAX_CHATS]:
-        rating, source, reason = feeling(c.id)
+        counts, source, reason = feeling(c.id)
         usage = usage_totals(calls_by_chat[c.id])
         own = replies_by_chat[c.id]
-        rows.append({"id": c.id, "title": c.title, "updated_at": iso(c.updated_at), "rating": rating, "source": source, "reason": reason,
+        rows.append({"id": c.id, "title": c.title, "updated_at": iso(c.updated_at), "ratings": {r: counts[r] for r in RATINGS}, "source": source, "reason": reason,
                      "questions": len(own),
                      # what the dashboard filters by when a day, topic or gap is selected
                      "days": sorted({ist_day(m.created_at) for m in own}), "types": sorted({m.question_type or "Other" for m in own}),
@@ -93,7 +95,7 @@ async def dashboard(store: Store, days: int) -> dict:
                    "answered": sum(m.outcome == "answered" for m in alumnx), "asked": len(alumnx)},
         "question_types": [{"name": n, "count": c} for n, c in Counter(m.question_type or "Other" for m in replies).most_common()],
         "feedback": {"by_source": {name: {r: counts[r] for r in RATINGS} for name, counts in by_source.items()},
-                     "reply_ratings": {r: sum(x.rating == r for x in ratings) for r in RATINGS},
+                     "rated_chats": len(human),
                      "not_judged": sum(1 for i in ids if feeling(i)[1] is None)},
         "daily": [{"day": d, **v} for d, v in sorted(daily.items())],
         "stages": sorted(totals["stages"], key=lambda s: -s["cost"]),
@@ -118,5 +120,6 @@ async def conversation_detail(store: Store, conversation_id: str) -> dict | None
         x = await s.get(Sentiment, conversation_id)
     if not c:
         return None
-    return {"id": c.id, "title": c.title, "messages": without_file_names(await store.messages(conversation_id)), "usage": await store.conversation_usage(conversation_id),
+    messages, usage = await store.messages_and_usage(conversation_id)
+    return {"id": c.id, "title": c.title, "messages": without_file_names(messages), "usage": usage,
             "ai_sentiment": {"rating": x.rating, "reason": x.reason} if x else None}

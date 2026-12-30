@@ -1,7 +1,8 @@
 """Merges, filters and scores jobs with a fixed formula. The model never decides the order.
 
 score = 45% skills + 25% experience + 20% role + 10% location
-A part the listing says nothing about gets a middling value, so silence neither wins nor loses.
+Experience, role or location that the listing leaves out gets a middling value, so silence neither wins nor loses.
+A listing that names no skills at all scores low on skills, so jobs that clearly match come first.
 """
 import re
 from dataclasses import dataclass, field, replace
@@ -11,6 +12,7 @@ from .jobs import Job
 WEIGHTS = {"skills": 0.45, "experience": 0.25, "role": 0.20, "location": 0.10}
 UNKNOWN = 0.5
 FEW_SKILLS_LISTED = 0.4  # a little below the middle, so well-described matches win ties
+NO_SKILLS_LISTED = 0.2
 MIN_SCORE = 0.35
 KEEP_AT_LEAST = 3
 
@@ -112,8 +114,10 @@ def job_skills(job: Job) -> list[str]:
 def score_skills(wanted: list[str], held: set[str]) -> tuple[float, list[str], list[str]]:
     matched = [s for s in wanted if s in held]
     gaps = [s for s in wanted if s not in held]
-    if not wanted or not held:
+    if not held:
         return FEW_SKILLS_LISTED, matched, gaps
+    if not wanted:
+        return NO_SKILLS_LISTED, matched, gaps
     # A long wish list should not sink a good match, so eight matches count as full marks.
     score = min(1.0, len(matched) / min(len(wanted), 8))
     # One or two known skills are thin evidence, so pull the score back.
@@ -205,7 +209,16 @@ def merge(jobs: list[Job]) -> list[Job]:
         kept = unique.setdefault(same, job)
         if kept.company.lower() == "confidential":
             unique[same] = job
-    return list(unique.values())
+    found = list(unique.values())
+    return [job for job in found if not is_bare_copy(job, found)]
+
+
+def is_bare_copy(job: Job, others: list[Job]) -> bool:
+    """A listing without company or skills that repeats exactly one fuller listing: same title, place and experience."""
+    if job.company or job.tags or not places(job.location):
+        return False
+    key = lambda j: (re.sub(r"\W+", " ", j.title.lower()).strip(), places(j.location), years_wanted(j))
+    return sum(bool(other.company) and key(other) == key(job) for other in others) == 1
 
 
 def rank(jobs: list[Job], want: Criteria, limit: int = 5) -> list[RankedJob]:
@@ -218,7 +231,7 @@ def rank(jobs: list[Job], want: Criteria, limit: int = 5) -> list[RankedJob]:
         total = sum(WEIGHTS[name] * value for name, value in parts.items())
         ranked.append(RankedJob(job, round(total, 3), parts, [display(s, job.tags) for s in matched],
                                 [display(s, job.tags) for s in gaps[:4]] if held else []))
-    ranked.sort(key=lambda r: (-r.score, -len(r.matched), r.job.title))
+    ranked.sort(key=lambda r: (-r.score, -len(r.matched), not r.job.company, r.job.title))
     # Drop jobs in another country or far above the person's experience, unless little else is left.
     reachable = [r for r in ranked if r.parts["location"] > 0 and r.parts["experience"] > 0]
     pool = reachable if len(reachable) >= KEEP_AT_LEAST or not ranked else reachable + [r for r in ranked if r not in reachable]

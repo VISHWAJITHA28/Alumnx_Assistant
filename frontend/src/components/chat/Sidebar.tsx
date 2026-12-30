@@ -6,11 +6,12 @@ type Props = {
   activeId: string | null;
   open: boolean;
   onOpen: (id: string) => void;
+  onAim: (id: string) => void;
   onNew: () => void;
   onClose: () => void;
 };
 
-export function Sidebar({ chats, activeId, open, onOpen, onNew, onClose }: Props) {
+export function Sidebar({ chats, activeId, open, onOpen, onAim, onNew, onClose }: Props) {
   return (
     <>
       {open && <button type="button" aria-label="Close chat list" onClick={onClose} className="fixed inset-0 z-10 bg-ink/40 md:hidden" />}
@@ -25,6 +26,8 @@ export function Sidebar({ chats, activeId, open, onOpen, onNew, onClose }: Props
               <button
                 type="button"
                 onClick={() => onOpen(c.id)}
+                onPointerEnter={() => onAim(c.id)}
+                onFocus={() => onAim(c.id)}
                 aria-current={c.id === activeId || undefined}
                 className={`flex w-full cursor-pointer items-baseline gap-3 px-4 py-3 text-left ${c.id === activeId ? "bg-wall" : "hover:bg-panel"}`}
               >

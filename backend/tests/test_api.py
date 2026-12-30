@@ -62,12 +62,17 @@ def test_whole_journey(client):
     assert len(reopened["messages"]) == 4 and reopened["messages"][-1]["rating"] == "happy"
     assert "asha@example.com" not in json.dumps(reopened)
 
+    fees = reopened["messages"][1]["id"]
+    client.put(f"/api/messages/{fees}/rating", headers=me, json={"rating": "neutral"})
+
     # A second chat, left unrated, is judged by the AI and stays separate
     send(client, me, "Do you offer hostel accommodation nearby?")
     admin = {"Authorization": f"Bearer {client.post('/api/admin/login', json={'password': 'pw'}).json()['token']}"}
     assert client.post("/api/admin/evaluate", headers=admin).json() == {"evaluated": 1}
     data = client.get("/api/admin/dashboard", headers=admin).json()
-    assert data["feedback"]["by_source"]["Human Provided"]["happy"] == 1
+    assert data["feedback"]["by_source"]["Human Provided"] == {"happy": 1, "neutral": 1, "not_happy": 0}  # both reactions in one chat count
+    assert data["feedback"]["rated_chats"] == 1
+    assert next(c for c in data["conversations"] if c["id"] == chat)["ratings"] == {"happy": 1, "neutral": 1, "not_happy": 0}
     assert sum(data["feedback"]["by_source"]["AI Evaluated"].values()) == 1
     assert data["gaps"] and data["totals"]["conversations"] == 2
     detail = client.get(f"/api/admin/conversations/{chat}", headers=admin).json()

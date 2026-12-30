@@ -6,7 +6,7 @@ const total = (c: RatingCounts) => c.happy + c.neutral + c.not_happy;
 
 /** One bar per feedback source. The sources are never merged into a single figure. Select a part to see its chats. */
 export function SentimentBars<S extends string>({ rows, chosen, onSelect }: {
-  rows: { name: S; note: string; counts: RatingCounts }[];
+  rows: { name: S; note: string; total: string; counts: RatingCounts }[];
   chosen: { source: S; rating: RatingValue } | null;
   onSelect: (source: S, rating: RatingValue) => void;
 }) {
@@ -18,7 +18,7 @@ export function SentimentBars<S extends string>({ rows, chosen, onSelect }: {
           <div key={row.name}>
             <div className="flex items-baseline justify-between gap-3">
               <h3 className="font-semibold">{row.name}</h3>
-              <span className="text-sm text-muted tabular-nums">{count(sum)} {sum === 1 ? "chat" : "chats"}</span>
+              <span className="text-sm text-muted tabular-nums">{row.total}</span>
             </div>
             <p className="mb-2 text-sm text-muted">{row.note}</p>
             {sum ? (

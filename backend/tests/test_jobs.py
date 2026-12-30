@@ -122,3 +122,20 @@ def test_reposts_under_a_hidden_company_are_merged_and_spelling_is_kept():
     named = Job("AI Engineer", "https://alumnx.com/jobs/2", "Whitetable AI", "India", tags=tags)
     [only] = rank([hidden, named], WANT)
     assert only.job.company == "Whitetable AI" and only.gaps == ["PyTorch", "RLHF"]
+
+
+def test_a_listing_without_skills_ranks_below_a_clear_match():
+    bare = Job("AI Engineer", "https://alumnx.com/jobs/1", "", "Hyderabad", "Experience: 1-5 yrs")
+    clear = Job("AI Engineer", "https://alumnx.com/jobs/2", "Acme", "Hyderabad", "2-5 years", ["Python", "LLM APIs", "Kubernetes", "Go", "Rust"])
+    assert [r.job.url for r in rank([bare, clear], WANT)] == [clear.url, bare.url]
+
+
+def test_a_bare_copy_of_a_named_listing_is_dropped_only_when_it_is_clearly_the_same():
+    def bare(place="Hyderabad, India", years="0-4 yrs"):
+        return Job("AI Engineer", "https://alumnx.com/jobs/1", "", place, f"Experience: {years}")
+    named = Job("AI Engineer", "https://alumnx.com/jobs/2", "Heizen", "Hyderabad, India", "Experience: 0-4 yrs", ["Python", "SQL"])
+    other = Job("AI Engineer", "https://alumnx.com/jobs/3", "Acme", "Hyderabad, India", "Experience: 0-4 yrs", ["Python", "AWS"])
+    assert [r.job.company for r in rank([bare(), named], WANT)] == ["Heizen"]
+    assert len(rank([bare(place="Pune, India"), named], WANT)) == 2
+    assert len(rank([bare(years="5-8 yrs"), named], WANT)) == 2
+    assert len(rank([bare(), named, other], WANT)) == 3  # it could be either, so it stays

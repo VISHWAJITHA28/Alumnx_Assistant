@@ -1,3 +1,4 @@
+import { chatList } from "./saved";
 import type { ChatEvent, QuotedMessage } from "./types";
 
 const BASE = (process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000").replace(/\/$/, "");
@@ -36,6 +37,7 @@ let creating: Promise<string> | null = null;
 async function guestToken(): Promise<string> {
   const restored = new URLSearchParams(location.hash.slice(1)).get("restore");
   if (restored) {
+    if (restored !== localStorage.getItem(GUEST_KEY)) chatList.set([]); // the saved list belongs to someone else
     localStorage.setItem(GUEST_KEY, restored);
     history.replaceState(null, "", location.pathname);
   }
@@ -57,6 +59,7 @@ async function asGuest(path: string, init?: RequestInit): Promise<Response> {
   } catch (error) {
     if (!(error instanceof ApiError) || error.status !== 401) throw error;
     localStorage.removeItem(GUEST_KEY); // the token is no longer valid, so start afresh
+    chatList.set([]);
     return request(path, await guestToken(), init);
   }
 }

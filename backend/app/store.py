@@ -67,6 +67,9 @@ class Store:
             return c
 
     async def messages(self, conversation_id: str) -> list[dict]:
+        return (await self.messages_and_usage(conversation_id))[0]
+
+    async def messages_and_usage(self, conversation_id: str) -> tuple[list[dict], dict]:
         async with self.session() as s:
             messages = list(await s.scalars(select(Message).where(Message.conversation_id == conversation_id).order_by(Message.created_at)))
             calls = list(await s.scalars(select(LLMCall).where(LLMCall.conversation_id == conversation_id)))
@@ -74,7 +77,7 @@ class Store:
         by_message: dict[str | None, list[LLMCall]] = {}
         for c in calls:
             by_message.setdefault(c.message_id, []).append(c)
-        return [message_view(m, by_message.get(m.id, []), ratings.get(m.id)) for m in messages]
+        return [message_view(m, by_message.get(m.id, []), ratings.get(m.id)) for m in messages], usage_totals(calls)
 
     async def conversation_usage(self, conversation_id: str) -> dict:
         async with self.session() as s:
