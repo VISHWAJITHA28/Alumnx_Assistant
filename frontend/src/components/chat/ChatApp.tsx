@@ -22,6 +22,7 @@ const STARTERS = [
 
 type Panel = { title: string; body: React.ReactNode } | null;
 const READY_CHATS = 4; // the latest chats fetched ahead, so they open at once
+const FOLLOW_UPS = [["related", "Ask next"], ["programs", "About our programs"]] as const;
 const words = (error: unknown) => (error instanceof ApiError ? error.message : "Something went wrong. Please try again.");
 
 export function ChatApp() {
@@ -42,6 +43,7 @@ export function ChatApp() {
   const fetching = useRef(new Map<string, Promise<Conversation>>());
   const bottom = useRef<HTMLDivElement>(null);
   const lastMessage = useRef<HTMLDivElement>(null);
+  const suggestions = progress || failed ? undefined : messages.at(-1)?.suggestions; // only under the latest reply
   const lastIsReply = messages.at(-1)?.role === "assistant";
 
   const refreshChats = useCallback(() => api<ConversationSummary[]>("/api/conversations").then((list) => { setChats(list); chatList.set(list); return list; }), []);
@@ -352,6 +354,20 @@ export function ChatApp() {
                 </div>
               </Fragment>
             ))}
+            {suggestions && (
+              <div className="flex max-w-full flex-col gap-3 sm:max-w-[78%]">
+                {FOLLOW_UPS.map(([kind, title]) => !!suggestions[kind]?.length && (
+                  <section key={kind} aria-label={title}>
+                    <h2 className="mb-1.5 text-sm font-medium text-muted">{title}</h2>
+                    <ul className="flex flex-wrap gap-2">
+                      {suggestions[kind].map((q) => (
+                        <li key={q}><button type="button" onClick={() => send(q, null)} className="cursor-pointer rounded-2xl border border-pine/40 bg-white/60 px-3.5 py-1.5 text-left text-sm text-pine hover:bg-white">{q}</button></li>
+                      ))}
+                    </ul>
+                  </section>
+                ))}
+              </div>
+            )}
             {progress && (
               <div className="mr-auto flex items-center gap-3 rounded-xl rounded-tl-sm bg-white px-3 py-2.5 text-muted shadow-xs" role="status">
                 <span className="flex gap-1" aria-hidden>

@@ -124,7 +124,7 @@ class Store:
         return message_view(m, [], None)
 
     async def add_reply(self, c: Conversation, reply: dict, question: str, question_type: str) -> Message:
-        extra = {k: reply[k] for k in ("sources", "jobs", "profile") if reply.get(k)}
+        extra = {k: reply[k] for k in ("sources", "jobs", "profile", "suggestions") if reply.get(k)}
         async with self.session.begin() as s:
             m = Message(conversation_id=c.id, user_id=c.user_id, role="assistant", text=reply["text"], extra=extra, question=question,
                         question_type=question_type, outcome=reply["outcome"], gap_topic=(reply.get("gap_topic") or "")[:120])

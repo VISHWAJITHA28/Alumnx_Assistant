@@ -50,6 +50,7 @@ def test_whole_journey(client):
     assert events[1]["type"] == "progress" and events[-1]["type"] == "reply"
     answer = events[-1]["message"]
     assert "20,060" in answer["text"] and answer["sources"]
+    assert len(answer["suggestions"]["related"]) == len(answer["suggestions"]["programs"]) == 2
     assert [s["stage"] for s in answer["usage"]["stages"]] == ["Route", "Answer"]
 
     events = send(client, me, conversation_id=chat, file=resume())

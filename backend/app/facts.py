@@ -84,5 +84,5 @@ def check_answer(answer: str, evidence: list[tuple[str, str]], sections: dict[st
     answer = without_denied_figures(answer, question)
     for label, extract in (("number", numbers), ("month", months), ("link or email", links)):
         for value in sorted(extract(answer) - extract(support)):
-            problems.append(f'The {label} "{value}" is not in any quote you gave. Quote the line that contains it, or leave it out.')
+            problems.append(f'The {label} "{value}" is not in any quote you gave. If the question does not need it, leave it out. Otherwise add the exact line that contains it to your evidence.')
     return problems

@@ -19,6 +19,7 @@ from .db import create_tables, make_engine
 from .jobs import McpJobs
 from .retrieval import Retriever
 from .llm import BudgetUsedUp, GeminiLLM, LLMBusy, UsageLog
+from .suggestions import suggest
 from .store import Store, message_view
 
 MAX_MESSAGE_CHARS = 2000
@@ -164,7 +165,7 @@ async def run_agent(queue: asyncio.Queue, conversation, memory: dict, text: str,
                 final = chunk
         if final.get("new_profile"):
             await db.save_profile(conversation.user_id, final["new_profile"])
-        saved = await db.add_reply(conversation, final["reply"], final.get("question", text), final.get("question_type", ""))
+        saved = await db.add_reply(conversation, final["reply"] | {"suggestions": suggest(final)}, final.get("question", text), final.get("question_type", ""))
     except Exception as error:
         print(f"chat failed: {type(error).__name__}: {str(error)[:200]}")
         if isinstance(error, BudgetUsedUp):

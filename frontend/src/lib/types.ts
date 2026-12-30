@@ -37,6 +37,7 @@ export type Message = {
   sources?: { id: string; title: string }[];
   jobs?: JobCard[];
   profile?: SkillsProfile;
+  suggestions?: { related?: string[]; programs?: string[] };
   outcome?: string;
   question_type?: string;
   rating?: RatingValue | null;
