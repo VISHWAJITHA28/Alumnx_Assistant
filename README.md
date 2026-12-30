@@ -117,3 +117,4 @@ backend/app/resume.py     reading and redaction backend/app/pricing.py    token 
 backend/app/analytics.py  dashboard numbers     backend/kb/               the Knowledge Base
 frontend/src/components/  chat and dashboard
 ```
+
