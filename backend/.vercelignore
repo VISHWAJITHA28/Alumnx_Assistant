@@ -1,0 +1,6 @@
+tests
+evals
+scripts
+.venv
+*.db
+.env

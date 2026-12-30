@@ -1,0 +1,20 @@
+# Secrets and local data
+.env
+.env.*
+!.env.example
+*.db
+
+# Python
+.venv/
+__pycache__/
+.pytest_cache/
+
+# Results contain model output
+backend/evals/results.json
+
+.vercel
+.DS_Store
+
+# Documents, not code
+*.pdf
+*.docx

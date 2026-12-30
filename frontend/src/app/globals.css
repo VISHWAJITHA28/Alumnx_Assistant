@@ -1,0 +1,66 @@
+@import "tailwindcss";
+
+:root {
+  color-scheme: light;
+}
+
+@theme {
+  --font-sans: var(--font-figtree), system-ui, sans-serif;
+
+  --color-ink: #14201a;
+  --color-muted: #56645c;
+  --color-line: #dbe2dc;
+  --color-wall: #e9efe6;
+  --color-panel: #f6f8f5;
+  --color-pine: #0b5a3c;
+  --color-pine-dark: #084630;
+  --color-sent: #dcf3c6;
+  --color-sun: #ffc82c;
+
+  --color-happy: #1c7a1c;
+  --color-neutral: #d19200;
+  --color-unhappy: #c8402f;
+}
+
+body {
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+}
+
+/* Thin line drawings of tech things, behind the messages. */
+.wallpaper {
+  background: url("/wall.svg") 0 0 / 420px, linear-gradient(160deg, #f1f6ec, #e3eee4 55%, #f4f2df);
+}
+
+/* In the base layer, so a field that shows focus on its container can turn this off. */
+@layer base {
+  :focus-visible {
+    outline: 2px solid var(--color-pine);
+    outline-offset: 2px;
+  }
+
+  .on-dark :focus-visible {
+    outline-color: var(--color-sun);
+  }
+}
+
+@keyframes typing {
+  0%, 60%, 100% { opacity: 0.3; }
+  30% { opacity: 1; }
+}
+
+.typing-dot {
+  animation: typing 1.2s infinite;
+}
+
+@keyframes slide-in {
+  from { transform: translateX(2rem); opacity: 0; }
+}
+
+dialog[open].slide-in {
+  animation: slide-in 0.2s ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .typing-dot, dialog[open].slide-in { animation: none; }
+}

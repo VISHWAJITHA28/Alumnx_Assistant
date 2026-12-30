@@ -1,0 +1,17 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "functions": {
+    "app/main.py": {
+      "maxDuration": 120
+    }
+  },
+  "crons": [
+    {
+      "path": "/api/cron/evaluate",
+      "schedule": "30 18 * * *"
+    }
+  ],
+  "regions": [
+    "dub1"
+  ]
+}
