@@ -1,4 +1,4 @@
-"""Signed tokens for guests (who owns which chats) and for the dashboard."""
+"""Signed tokens for guests, which decide who owns which chats."""
 import base64
 import hashlib
 import hmac
@@ -47,12 +47,3 @@ def _bearer(authorization: str, kind: str) -> str:
 
 def current_user(authorization: str = Header("")) -> str:
     return _bearer(authorization, "guest")
-
-
-def current_admin(authorization: str = Header("")) -> str:
-    return _bearer(authorization, "admin")
-
-
-def check_password(given: str) -> bool:
-    expected = get_settings().admin_password
-    return bool(expected) and hmac.compare_digest(given.encode(), expected.encode())

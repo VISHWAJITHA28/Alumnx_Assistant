@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { adminApi, adminLogin, ApiError, isAdmin } from "@/lib/api";
+import { adminApi, ApiError } from "@/lib/api";
 import { compact, count, RATINGS, shortDay, time, usd } from "@/lib/format";
 import type { ConversationDetail, Dashboard, RatingCounts, RatingValue, Source } from "@/lib/types";
 import { MessageBubble } from "../chat/MessageBubble";
@@ -13,42 +13,6 @@ import { DailyColumns, RankedBars, SentimentBars } from "./Charts";
 
 const PERIODS = [[7, "7 days"], [30, "30 days"], [90, "90 days"]] as const;
 const words = (e: unknown) => (e instanceof ApiError ? e.message : "Something went wrong. Please try again.");
-
-export function DashboardApp() {
-  const [signedIn, setSignedIn] = useState<boolean | null>(null);
-  useEffect(() => {
-    const check = async () => setSignedIn(isAdmin());
-    void check();
-  }, []);
-  if (signedIn === null) return null;
-  return signedIn ? <Board onSignedOut={() => setSignedIn(false)} /> : <SignIn onDone={() => setSignedIn(true)} />;
-}
-
-function SignIn({ onDone }: { onDone: () => void }) {
-  const [password, setPassword] = useState("");
-  const [problem, setProblem] = useState("");
-  const [busy, setBusy] = useState(false);
-  return (
-    <main className="grid min-h-dvh place-items-center wallpaper p-4">
-      <form
-        className="w-full max-w-sm rounded-2xl bg-white p-6"
-        onSubmit={async (e) => {
-          e.preventDefault();
-          setBusy(true);
-          setProblem("");
-          try { await adminLogin(password); onDone(); } catch (error) { setProblem(words(error)); setBusy(false); }
-        }}
-      >
-        <h1 className="text-xl font-bold">Assistant analytics</h1>
-        <p className="mt-1 text-muted">For the Alumnx team.</p>
-        <label htmlFor="password" className="mt-5 block font-medium">Dashboard password</label>
-        <input id="password" type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} className="mt-1 w-full rounded-lg border border-muted/60 px-3 py-2.5" />
-        {problem && <p role="alert" className="mt-2 text-sm text-unhappy">{problem}</p>}
-        <button disabled={busy} className="mt-4 w-full cursor-pointer rounded-lg bg-pine py-2.5 font-semibold text-white hover:bg-pine-dark disabled:opacity-60">Open dashboard</button>
-      </form>
-    </main>
-  );
-}
 
 function Card({ title, note, action, children }: { title: string; note?: string; action?: React.ReactNode; children: React.ReactNode }) {
   return (
@@ -62,7 +26,7 @@ function Card({ title, note, action, children }: { title: string; note?: string;
   );
 }
 
-function Board({ onSignedOut }: { onSignedOut: () => void }) {
+export function DashboardApp() {
   const [days, setDays] = useState(30);
   const [data, setData] = useState<Dashboard | null>(null);
   const [problem, setProblem] = useState("");
@@ -90,12 +54,11 @@ function Board({ onSignedOut }: { onSignedOut: () => void }) {
         if (mine === latest.current) setData(second);
       }
     } catch (e) {
-      if (e instanceof ApiError && e.status === 401) onSignedOut();
-      else if (mine === latest.current) setProblem(words(e));
+      if (mine === latest.current) setProblem(words(e));
     } finally {
       if (mine === latest.current) setLoading(false);
     }
-  }, [onSignedOut]);
+  }, []);
 
   useEffect(() => {
     const run = async () => { await load(days); };

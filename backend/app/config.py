@@ -13,7 +13,6 @@ class Settings(BaseSettings):
     jobs_mcp_url: str = ""
     database_url: str = "sqlite+aiosqlite:///./local.db"
     session_secret: str = ""
-    admin_password: str = ""
     cron_secret: str = ""
     allowed_origins: str = "http://localhost:3000"
 
@@ -35,7 +34,7 @@ class Settings(BaseSettings):
 
     def missing(self) -> list[str]:
         """Names of required settings that are not set."""
-        required = {"SESSION_SECRET": self.session_secret, "ADMIN_PASSWORD": self.admin_password}
+        required = {"SESSION_SECRET": self.session_secret}
         if not self.stub_mode:
             required |= {"GEMINI_API_KEY": self.gemini_api_key, "JOBS_MCP_URL": self.jobs_mcp_url}
         return [name for name, value in required.items() if not value]

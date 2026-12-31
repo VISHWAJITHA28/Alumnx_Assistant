@@ -95,3 +95,8 @@ def remove_contact_details(text: str) -> str:
     if name:
         text = re.sub(re.escape(name), "[name]", text, flags=re.I)
     return text
+
+
+def hide_contacts(text: str) -> str:
+    """For chat messages shown on the open dashboard. Unlike a resume, a message has no name line to look for."""
+    return PHONE.sub(_hide_phone, URL.sub("[link]", EMAIL.sub("[email]", text)))

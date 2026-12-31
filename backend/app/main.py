@@ -12,7 +12,7 @@ from pydantic import BaseModel
 
 from . import analytics
 from .agent import Agent, Upload
-from .auth import check_password, current_admin, current_user, make_token, new_guest
+from .auth import current_user, new_guest
 from .background import evaluate_quiet_chats, update_summary
 from .config import get_settings
 from .db import create_tables, make_engine
@@ -208,24 +208,14 @@ async def delete_profile(user: str = Depends(current_user)):
 
 # Dashboard
 
-class LoginBody(BaseModel):
-    password: str
+# The dashboard has no sign-in: the organisers asked for it to be open. It can read chats but not change them.
 
-
-@app.post("/api/admin/login")
-async def admin_login(body: LoginBody):
-    if not check_password(body.password):
-        await asyncio.sleep(1)  # slows down guessing
-        raise HTTPException(401, "That password is not right.")
-    return {"token": make_token("admin", "dashboard", seconds=12 * 3600)}
-
-
-@app.get("/api/admin/dashboard", dependencies=[Depends(current_admin)])
+@app.get("/api/admin/dashboard")
 async def dashboard(days: int = 30):
     return await analytics.dashboard(store(), min(max(days, 1), 365))
 
 
-@app.get("/api/admin/conversations/{conversation_id}", dependencies=[Depends(current_admin)])
+@app.get("/api/admin/conversations/{conversation_id}")
 async def conversation_detail(conversation_id: str):
     if not (detail := await analytics.conversation_detail(store(), conversation_id)):
         raise HTTPException(404, "That chat was not found.")
@@ -238,7 +228,7 @@ async def evaluate() -> dict:
     return {"evaluated": await evaluate_quiet_chats(store(), app.state.llm, get_settings())}
 
 
-@app.post("/api/admin/evaluate", dependencies=[Depends(current_admin)])
+@app.post("/api/admin/evaluate")
 async def evaluate_now():
     """The dashboard calls this when it opens, so sentiment is current without a paid scheduler."""
     return await evaluate()

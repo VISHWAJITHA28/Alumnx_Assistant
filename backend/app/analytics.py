@@ -6,6 +6,7 @@ from zoneinfo import ZoneInfo
 from sqlalchemy import select
 
 from .db import Conversation, LLMCall, Message, Rating, Sentiment, now
+from .resume import hide_contacts
 from .store import Store, iso, usage_totals
 
 IST = ZoneInfo("Asia/Kolkata")
@@ -36,7 +37,7 @@ async def dashboard(store: Store, days: int) -> dict:
         if conversation_id in human:
             return human[conversation_id], "Human Provided", ""
         if x := sentiments.get(conversation_id):
-            return Counter([x.rating]), "AI Evaluated", x.reason
+            return Counter([x.rating]), "AI Evaluated", hide_contacts(x.reason)
         return Counter(), None, ""
 
     by_source = {"Human Provided": Counter(), "AI Evaluated": Counter()}
@@ -66,7 +67,7 @@ async def dashboard(store: Store, days: int) -> dict:
     gaps: dict[str, dict] = {}
     for m in replies:
         if m.gap_topic:
-            g = gaps.setdefault(m.gap_topic.lower().strip(), {"topic": m.gap_topic, "count": 0, "example": m.question, "last": ""})
+            g = gaps.setdefault(m.gap_topic.lower().strip(), {"topic": m.gap_topic, "count": 0, "example": hide_contacts(m.question), "last": ""})
             g["count"] += 1
             g["last"] = iso(m.created_at)
 
@@ -81,7 +82,7 @@ async def dashboard(store: Store, days: int) -> dict:
         counts, source, reason = feeling(c.id)
         usage = usage_totals(calls_by_chat[c.id])
         own = replies_by_chat[c.id]
-        rows.append({"id": c.id, "title": c.title, "updated_at": iso(c.updated_at), "ratings": {r: counts[r] for r in RATINGS}, "source": source, "reason": reason,
+        rows.append({"id": c.id, "title": hide_contacts(c.title), "updated_at": iso(c.updated_at), "ratings": {r: counts[r] for r in RATINGS}, "source": source, "reason": reason,
                      "questions": len(own),
                      # what the dashboard filters by when a day, topic or gap is selected
                      "days": sorted({ist_day(m.created_at) for m in own}), "types": sorted({m.question_type or "Other" for m in own}),
@@ -104,13 +105,17 @@ async def dashboard(store: Store, days: int) -> dict:
     }
 
 
-def without_file_names(messages: list[dict]) -> list[dict]:
-    """Resume file names usually contain the person's name, which the team does not need."""
+def without_private_details(messages: list[dict]) -> list[dict]:
+    """Hides contact details people typed, and resume file names, which usually contain the person's name."""
     names = {m["attachment"]["name"]: "Resume." + m["attachment"]["name"].rsplit(".", 1)[-1].lower() for m in messages if m.get("attachment")}
     for m in messages:
         for part, key in (("attachment", "name"), ("reply_to", "text")):
             if m.get(part) and m[part][key] in names:
                 m[part] = {**m[part], key: names[m[part][key]]}
+        if m["role"] == "user":
+            m["text"] = hide_contacts(m["text"])
+        if (m.get("reply_to") or {}).get("role") == "user":
+            m["reply_to"] = {**m["reply_to"], "text": hide_contacts(m["reply_to"]["text"])}
     return messages
 
 
@@ -121,5 +126,5 @@ async def conversation_detail(store: Store, conversation_id: str) -> dict | None
     if not c:
         return None
     messages, usage = await store.messages_and_usage(conversation_id)
-    return {"id": c.id, "title": c.title, "messages": without_file_names(messages), "usage": usage,
-            "ai_sentiment": {"rating": x.rating, "reason": x.reason} if x else None}
+    return {"id": c.id, "title": hide_contacts(c.title), "messages": without_private_details(messages), "usage": usage,
+            "ai_sentiment": {"rating": x.rating, "reason": hide_contacts(x.reason)} if x else None}

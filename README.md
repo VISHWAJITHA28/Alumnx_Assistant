@@ -3,7 +3,7 @@
 A WhatsApp-style web chat for Alumnx AI Labs. It answers from the Alumnx Knowledge Base, matches resumes to live jobs on the Alumnx portal, and shows the team what people ask, how they felt and what it cost.
 
 - **Chat:** `/`. No sign-up. Chats are kept and can be reopened.
-- **Dashboard:** `/dashboard`. Needs the dashboard password.
+- **Dashboard:** `/dashboard`. Open to anyone with the link, with no sign-in.
 
 ## How it works
 
@@ -43,7 +43,7 @@ flowchart TD
 | Jobs are ranked by a formula, not the model | Skills 45%, experience 25%, role 20%, location 10%. The same resume gives the same order, and each score can be opened in the chat. |
 | One low-cost model | Gemini 3.1 Flash-Lite does every step, and code checks its facts. Gemini 3.5 Flash-Lite is used only when it is unavailable. |
 | Prices carry start dates | Costs follow the rate on the day, so past costs stay right when a price changes. |
-| No sign-up | Each browser gets its own signed token, so people can start at once and see only their own chats. |
+| No sign-up | Each browser gets its own signed token, so people can start at once and see only their own chats. The dashboard is open too. |
 | Vercel and Supabase free tiers | No bills, and no cold start of about a minute as on Render's free tier. The backend keeps no state, so it can run anywhere. |
 
 ## Run it on your computer
@@ -65,7 +65,7 @@ cp .env.example .env.local
 npm run dev
 ```
 
-Open http://localhost:3000. To try the interface without any keys, set `STUB_MODE=true` in `backend/.env`; you still need `SESSION_SECRET` and `ADMIN_PASSWORD`.
+Open http://localhost:3000. To try the interface without any keys, set `STUB_MODE=true` in `backend/.env`; you still need `SESSION_SECRET`.
 
 ## Check it
 
@@ -84,7 +84,7 @@ After changing `backend/kb/knowledge_base.md`, run `python -m scripts.build_vect
 ## Deploy for free
 
 1. **Supabase:** create a project. Under **Connect**, copy the **Transaction pooler** address (port 6543). Tables are created on first start. `backend/vercel.json` runs the backend in Dublin (`dub1`), next to a database in `eu-west-1`; if yours is elsewhere, change it to the nearest Vercel region, because each reply makes several queries.
-2. **Backend on Vercel:** import this repository and set the root directory to `backend`. Add `GEMINI_API_KEY`, `GEMINI_BASE_URL`, `JOBS_MCP_URL`, `SESSION_SECRET`, `ADMIN_PASSWORD`, `DATABASE_URL`, `CRON_SECRET` and `ALLOWED_ORIGINS`.
+2. **Backend on Vercel:** import this repository and set the root directory to `backend`. Add `GEMINI_API_KEY`, `GEMINI_BASE_URL`, `JOBS_MCP_URL`, `SESSION_SECRET`, `DATABASE_URL`, `CRON_SECRET` and `ALLOWED_ORIGINS`.
 3. **Frontend on Vercel:** import the same repository again with the root directory `frontend`. Set `NEXT_PUBLIC_API_URL` to the backend's address.
 4. Set the backend's `ALLOWED_ORIGINS` to the frontend's address and redeploy the backend.
 5. Open `<backend>/api/health`. It names any setting that is missing.
@@ -95,7 +95,8 @@ After changing `backend/kb/knowledge_base.md`, run `python -m scripts.build_vect
 - `post_job` is not on the allowed tool list, and a test proves it is never called.
 - When matches use a resume from an earlier chat, the assistant says so and gives its date. The dashboard hides resume file names.
 - Resumes are read in memory. Name, email, phone, links and address are removed before any model or the portal sees the text. The file and its text are not stored; the skills profile is, until the user deletes it. Name removal relies on the name being near the top.
-- Each browser holds a signed token that opens only its own chats. Anyone with a user's private link can read those chats.
+- The dashboard is open for this demo, so anyone with its link can read the chats. It hides emails, phone numbers and links that people typed, and the chat page says so before the first message. For real use, put it behind a sign-in.
+- In the chat, each browser holds a signed token that opens only its own chats. Anyone with a user's private link can read those chats.
 - Row-level security is on with no public policies, so Supabase's own API exposes nothing.
 - Per-user message limits and a daily spending cap protect the Gemini credits.
 

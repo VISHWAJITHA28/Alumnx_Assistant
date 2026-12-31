@@ -3,7 +3,6 @@ import type { ChatEvent, QuotedMessage } from "./types";
 
 const BASE = (process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000").replace(/\/$/, "");
 const GUEST_KEY = "alumnx.guest";
-const ADMIN_KEY = "alumnx.admin";
 
 export class ApiError extends Error {
   constructor(public status: number, message: string) {
@@ -93,22 +92,6 @@ export async function sendMessage(
   }
 }
 
-// Dashboard: the token lasts for this browser tab only.
+// Dashboard: open to anyone with the link.
 
-export const isAdmin = () => sessionStorage.getItem(ADMIN_KEY) !== null;
-
-export async function adminLogin(password: string): Promise<void> {
-  const { token } = await parse<{ token: string }>(
-    await request("/api/admin/login", null, { method: "POST", body: JSON.stringify({ password }) }),
-  );
-  sessionStorage.setItem(ADMIN_KEY, token);
-}
-
-export async function adminApi<T>(path: string, init?: RequestInit): Promise<T> {
-  try {
-    return await parse<T>(await request(path, sessionStorage.getItem(ADMIN_KEY), init));
-  } catch (error) {
-    if (error instanceof ApiError && error.status === 401) sessionStorage.removeItem(ADMIN_KEY);
-    throw error;
-  }
-}
+export const adminApi = async <T,>(path: string, init?: RequestInit) => parse<T>(await request(path, null, init));

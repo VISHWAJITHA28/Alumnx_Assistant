@@ -333,6 +333,7 @@ export function ChatApp() {
                 <div className="rounded-xl rounded-tl-sm bg-white px-3 py-2 shadow-xs">
                   <p>Hello! Ask me about Alumnx programs, fees and dates, or how to build a career in AI.</p>
                   <p className="mt-2">You can also attach your resume as a PDF or Word file, and I&apos;ll find jobs that fit.</p>
+                  <p className="mt-2 text-sm text-muted">This is a demo: chats also appear on its open analytics dashboard, so please leave out private details.</p>
                 </div>
                 <ul className="mt-3 flex flex-col items-start gap-2">
                   {STARTERS.map((s) => (
