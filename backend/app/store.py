@@ -95,7 +95,8 @@ class Store:
         return {"history": [{"role": m.role, "text": self._with_jobs(m), "sent_resume": "attachment" in (m.extra or {})} for m in recent],
                 "summary": conversation.summary, "profile": profile.data if profile else {},
                 "profile_date": short_date(profile.updated_at) if profile else "",
-                "last_jobs": [{k: j.get(k) for k in ("title", "company", "location", "matched", "gaps", "fit")} for j in jobs]}
+                "last_jobs": [{"rank": i, "match_percent": j.get("match")} | {k: j.get(k) for k in ("title", "company", "location", "matched", "gaps", "fit")}
+                              for i, j in enumerate(jobs, start=1)]}
 
     @staticmethod
     def _with_jobs(m: Message) -> str:

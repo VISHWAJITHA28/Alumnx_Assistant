@@ -78,3 +78,9 @@ async def test_an_earlier_profile_is_mentioned_once_per_chat():
     assert "resume you sent on 29 Dec" in first and first.endswith("Python.")
     for earlier in ({"role": "assistant", "text": first}, {"role": "user", "text": "", "sent_resume": True}):
         assert (await run(Scripted("profile_chat", ShortReply(reply="Python.")), history=[earlier], **state))["text"] == "Python."
+
+
+async def test_questions_about_shown_jobs_carry_our_ranking():
+    llm = Scripted("profile_chat", ShortReply(reply="Heizen."))
+    await run(llm, profile={"skills": ["Python"]}, last_jobs=[{"rank": 1, "match_percent": 73, "title": "FDE", "company": "Heizen"}])
+    assert '"rank": 1, "match_percent": 73' in llm.prompts[-1]
